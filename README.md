@@ -26,7 +26,14 @@ npm run build      # ตรวจว่า build ผ่านก่อน deploy
 - `/blog/[slug]` บทความ (`lib/posts.ts`)
 - `sitemap.xml`, `robots.txt`, schema (AutomotiveBusiness, Breadcrumb, FAQ, Article)
 
-ฟอร์มประเมินราคาไม่ต้องมี backend เมื่อกดส่ง ระบบจะเปิดแชท LINE OA พร้อมข้อความรายละเอียดรถที่กรอกไว้
+เมื่อกดส่งฟอร์มประเมินราคาหรือสมัครเต็นท์ ระบบจะ (1) บันทึกลีดลง Google Sheet (`/api/lead`) แล้ว (2) เปิดแชท LINE OA พร้อมข้อความที่กรอกไว้และรหัสอ้างอิง เช่น `RW-7K3Q` สำหรับจับคู่แชทกับแถวในชีต
+
+### ลีดจากฟอร์ม → Google Sheet
+- ตั้ง `LEADS_SHEET_ID` (ID ของชีตลีด) บน Vercel และแชร์ชีตให้ `GOOGLE_SA_EMAIL` เป็น Editor (ใช้ Service Account ตัวเดียวกับ `/care`)
+- แท็บ `sellers` (ฟอร์มประเมินราคา): `received_at | ref | brand | model | year | mileage | finance | district | phone | source | page | status | note`
+- แท็บ `dealers` (ฟอร์มสมัครเต็นท์): `received_at | ref | dealer | name | phone | location | types | brands | volume | source | status | note`
+- `status` / `note` ทีมงานกรอกเอง ห้ามเปลี่ยนชื่อแท็บหรือสลับคอลัมน์
+- กันบอท: ช่อง honeypot ที่คนมองไม่เห็น และจำกัด 20 ลีด/IP/10 นาที
 
 ## Checklist หลังขึ้นเว็บ
 1. แก้ `USPS` ใน `lib/site.ts` ให้ตรงกับบริการที่ทำได้จริง
