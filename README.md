@@ -34,6 +34,7 @@ npm run build      # ตรวจว่า build ผ่านก่อน deploy
 - แท็บ `dealers` (ฟอร์มสมัครเต็นท์): `received_at | ref | dealer | name | phone | location | types | brands | volume | source | status | note`
 - `status` / `note` ทีมงานกรอกเอง ห้ามเปลี่ยนชื่อแท็บหรือสลับคอลัมน์
 - กันบอท: ช่อง honeypot ที่คนมองไม่เห็น และจำกัด 20 ลีด/IP/10 นาที
+- แจ้งเตือนอีเมลทุกลีดใหม่ผ่าน [Resend](https://resend.com): ตั้ง `RESEND_API_KEY` และ `LEAD_NOTIFY_EMAIL` (คั่นหลายอีเมลด้วย `,`) ถ้าไม่ได้ยืนยันโดเมนกับ Resend จะส่งได้เฉพาะอีเมลที่สมัคร Resend ไว้ ถ้ายืนยันโดเมน rodwai.com แล้ว ตั้ง `LEAD_EMAIL_FROM` เช่น `RodWai <leads@rodwai.com>` ได้ ไม่ตั้ง key = ไม่ส่งอีเมล แต่ยังบันทึกลงชีตตามปกติ
 
 ## Checklist หลังขึ้นเว็บ
 1. แก้ `USPS` ใน `lib/site.ts` ให้ตรงกับบริการที่ทำได้จริง

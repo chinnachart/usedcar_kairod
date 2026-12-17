@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { appendRows, serviceAccountConfigured } from "@/lib/google-sheets";
+import { sendLeadEmail } from "@/lib/notify";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -63,11 +64,27 @@ export async function POST(req: Request) {
       ? [bangkokNow(), ref, ...values, source, clean(b.page, 200), "", ""]
       : [bangkokNow(), ref, ...values, source, "", ""];
 
-  try {
-    await appendRows(SHEET_ID, kind, [row]);
-    return NextResponse.json({ ok: true });
-  } catch (e) {
-    console.error("[lead] append failed", kind, ref, (e as Error).message);
+  // Save to the Sheet and send the email alert in parallel; either one failing does not stop the other.
+  const v = Object.fromEntries(FIELDS[kind].map((k, i) => [k, values[i]])) as Record<string, string>;
+  const subject =
+    kind === "sellers"
+      ? `ลีดใหม่ ${ref}: ${v.brand} ${v.model} ${v.year} (${v.district})`
+      : `เต็นท์สมัครใหม่ ${ref}: ${v.dealer} (${v.location})`;
+  const lines: [string, string][] =
+    kind === "sellers"
+      ? [["รหัส", ref], ["รถ", `${v.brand} ${v.model}`], ["ปี", v.year], ["เลขไมล์", v.mileage], ["ไฟแนนซ์", v.finance],
+         ["เขต", v.district], ["เบอร์", v.phone], ["มาจากหน้า", `${source} ${clean(b.page, 200)}`], ["เวลา", row[0]]]
+      : [["รหัส", ref], ["เต็นท์", v.dealer], ["ผู้ติดต่อ", v.name], ["เบอร์", v.phone], ["ที่ตั้ง", v.location],
+         ["ประเภทรถ", v.types], ["ยี่ห้อที่เน้น", v.brands], ["จำนวน/เดือน", v.volume], ["เวลา", row[0]]];
+
+  const [saved, mailed] = await Promise.allSettled([
+    appendRows(SHEET_ID, kind, [row]),
+    sendLeadEmail(subject, lines, `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`),
+  ]);
+  if (mailed.status === "rejected") console.error("[lead] email failed", kind, ref, String(mailed.reason));
+  if (saved.status === "rejected") {
+    console.error("[lead] append failed", kind, ref, String(saved.reason));
     return NextResponse.json({ ok: false }, { status: 502 });
   }
+  return NextResponse.json({ ok: true });
 }
