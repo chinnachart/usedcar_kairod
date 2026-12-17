@@ -154,3 +154,6 @@ h3 { font-size: 1.15rem; }
 .assistant { display: grid; gap: 20px; align-items: center; background: var(--soft); border-radius: var(--radius); padding: 24px; }
 .assistant img { margin: 0 auto; }
 @media (min-width: 760px) { .assistant { grid-template-columns: 140px 1fr; padding: 32px; } }
+
+/* honeypot field for lead forms: hidden from people, bots fill it */
+.hp-field { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; opacity: 0; }

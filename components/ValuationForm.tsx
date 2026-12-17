@@ -4,6 +4,7 @@ import { BRANDS } from "@/lib/brands";
 import { DISTRICTS } from "@/lib/districts";
 import { lineMessageUrl } from "@/lib/site";
 import { track } from "@/lib/track";
+import { makeLeadRef, saveLead } from "@/lib/lead";
 
 const THIS_YEAR = new Date().getFullYear();
 const YEARS = Array.from({ length: 25 }, (_, i) => String(THIS_YEAR - i));
@@ -16,15 +17,21 @@ export default function ValuationForm({
   title = "ประเมินราคารถฟรี ภายในไม่กี่นาที",
 }: { defaultBrand?: string; defaultDistrict?: string; source?: string; title?: string }) {
   const [brand, setBrand] = useState(defaultBrand);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<{ ref: string; url: string } | null>(null);
   const models = BRANDS.find((b) => b.name === brand)?.models ?? [];
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const v = (k: string) => String(f.get(k) || "").trim() || "-";
+    const ref = makeLeadRef();
+    saveLead("sellers", {
+      ref, source, website: String(f.get("website") || ""),
+      brand: v("brand"), model: v("model"), year: v("year"), mileage: v("mileage"),
+      finance: v("finance"), district: v("district"), phone: v("phone"),
+    });
     const text = [
-      "สวัสดีครับ/ค่ะ ขอประเมินราคารถ",
+      `สวัสดีครับ/ค่ะ ขอประเมินราคารถ (รหัส ${ref})`,
       `ยี่ห้อ: ${v("brand")}`,
       `รุ่น: ${v("model")}`,
       `ปี: ${v("year")}`,
@@ -35,8 +42,9 @@ export default function ValuationForm({
       "(จะส่งรูปรถตามไปค่ะ/ครับ)",
     ].join("\n");
     track("generate_lead", { method: "valuation_form", source, brand: v("brand") });
-    setSent(true);
-    window.open(lineMessageUrl(text), "_blank", "noopener");
+    const url = lineMessageUrl(text);
+    setSent({ ref, url });
+    window.open(url, "_blank", "noopener");
   }
 
   return (
@@ -87,11 +95,15 @@ export default function ValuationForm({
         <input type="checkbox" name="consent" required />
         <span>ยินยอมให้รถไวใช้ข้อมูลนี้เพื่อติดต่อกลับ และส่งข้อมูลรถ (ไม่รวมชื่อและเบอร์) ให้เต็นท์พาร์ทเนอร์เพื่อเสนอราคา ตาม <a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a></span>
       </label>
+      <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hp-field" />
       <button type="submit" className="btn btn-line btn-block">ส่งข้อมูลทาง LINE เพื่อรับราคา</button>
       <p className="form-note">
-        {sent
-          ? "เปิด LINE แล้ว กด “ส่ง” ในแชทได้เลย แล้วแนบรูปรถรอบคัน + หน้าปัดเลขไมล์ จะได้ราคาที่แม่นยำขึ้น"
-          : "กดปุ่มแล้วระบบจะเปิด LINE พร้อมข้อความที่กรอกไว้ ไม่มีค่าใช้จ่ายและไม่มีข้อผูกมัด"}
+        {sent ? (
+          <>
+            ได้รับข้อมูลแล้ว รหัสอ้างอิง <b>{sent.ref}</b> กด “ส่ง” ในแชท LINE แล้วแนบรูปรถรอบคัน + หน้าปัดเลขไมล์ จะได้ราคาที่แม่นยำขึ้น
+            {" "}ถ้า LINE ไม่เปิด <a href={sent.url} target="_blank" rel="noopener">กดที่นี่</a>
+          </>
+        ) : "กดปุ่มแล้วระบบจะเปิด LINE พร้อมข้อความที่กรอกไว้ ไม่มีค่าใช้จ่ายและไม่มีข้อผูกมัด"}
       </p>
     </form>
   );

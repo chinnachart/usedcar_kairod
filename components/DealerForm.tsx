@@ -3,20 +3,27 @@ import { useState } from "react";
 import { BRANDS } from "@/lib/brands";
 import { lineMessageUrl } from "@/lib/site";
 import { track } from "@/lib/track";
+import { makeLeadRef, saveLead } from "@/lib/lead";
 
 const VOLUME = ["1–5 คัน/เดือน", "6–15 คัน/เดือน", "16–30 คัน/เดือน", "มากกว่า 30 คัน/เดือน"];
 const TYPES = ["รถเก๋ง", "กระบะ", "SUV / PPV", "รถตู้", "รถยุโรป", "รถ EV / ไฮบริด"];
 
 export default function DealerForm() {
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<{ ref: string; url: string } | null>(null);
 
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const v = (k: string) => String(f.get(k) || "").trim() || "-";
     const types = f.getAll("types").map(String).join(", ") || "-";
+    const ref = makeLeadRef();
+    saveLead("dealers", {
+      ref, source: "dealer-page", website: String(f.get("website") || ""),
+      dealer: v("dealer"), name: v("name"), phone: v("phone"), location: v("location"),
+      types, brands: v("brands"), volume: v("volume"),
+    });
     const text = [
-      "สนใจร่วมเป็นเต็นท์พาร์ทเนอร์ RodWai",
+      `สนใจร่วมเป็นเต็นท์พาร์ทเนอร์ RodWai (รหัส ${ref})`,
       `ชื่อเต็นท์: ${v("dealer")}`,
       `ผู้ติดต่อ: ${v("name")}`,
       `เบอร์โทร: ${v("phone")}`,
@@ -26,8 +33,9 @@ export default function DealerForm() {
       `จำนวนที่ต้องการรับซื้อ: ${v("volume")}`,
     ].join("\n");
     track("generate_lead", { method: "dealer_form", source: "dealer-page" });
-    setSent(true);
-    window.open(lineMessageUrl(text), "_blank", "noopener");
+    const url = lineMessageUrl(text);
+    setSent({ ref, url });
+    window.open(url, "_blank", "noopener");
   }
 
   return (
@@ -67,9 +75,15 @@ export default function DealerForm() {
         <input type="checkbox" name="consent" required />
         <span>ยินยอมให้รถไวใช้ข้อมูลนี้เพื่อติดต่อกลับ ตาม <a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a></span>
       </label>
+      <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hp-field" />
       <button type="submit" className="btn btn-accent btn-block">ส่งใบสมัครทาง LINE</button>
       <p className="form-note">
-        {sent ? "เปิด LINE แล้ว กด “ส่ง” ในแชท ทีมงานจะติดต่อกลับเพื่ออธิบายเงื่อนไขการเป็นพาร์ทเนอร์" : "ระบบจะเปิด LINE พร้อมข้อมูลที่กรอก สมัครฟรี ทีมงานจะติดต่อกลับ"}
+        {sent ? (
+          <>
+            ได้รับใบสมัครแล้ว รหัสอ้างอิง <b>{sent.ref}</b> กด “ส่ง” ในแชท LINE ทีมงานจะติดต่อกลับเพื่ออธิบายเงื่อนไขการเป็นพาร์ทเนอร์
+            {" "}ถ้า LINE ไม่เปิด <a href={sent.url} target="_blank" rel="noopener">กดที่นี่</a>
+          </>
+        ) : "ระบบจะเปิด LINE พร้อมข้อมูลที่กรอก สมัครฟรี ทีมงานจะติดต่อกลับ"}
       </p>
     </form>
   );
