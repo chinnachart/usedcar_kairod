@@ -46,11 +46,31 @@ export async function sheetsCall(spreadsheetId: string, path: string, init: Requ
   return res.json();
 }
 
-/** Append rows to a tab. RAW input: values are stored as typed text, never evaluated as formulas. */
+const colLetter = (n: number) => {
+  let s = "";
+  for (; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+};
+
+// Writes are serialised inside one server instance so two leads at once cannot take the same row.
+let queue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Add rows under the last filled cell of column A, always starting at column A.
+ * (The Sheets "append" call guesses where the table is and can shift rows sideways, so it is not used.)
+ * RAW input: values are stored as typed text, never evaluated as formulas.
+ */
 export function appendRows(spreadsheetId: string, tab: string, rows: (string | number | boolean)[][]) {
-  return sheetsCall(
-    spreadsheetId,
-    `/values/${encodeURIComponent(`${tab}!A:Z`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
-    { method: "POST", body: JSON.stringify({ values: rows }) },
-  );
+  const job = queue.then(async () => {
+    const j = (await sheetsCall(spreadsheetId, `/values/${encodeURIComponent(`${tab}!A:A`)}`)) as { values?: string[][] };
+    const start = (j.values?.length || 0) + 1;
+    const width = Math.max(...rows.map((r) => r.length));
+    const range = `${tab}!A${start}:${colLetter(width)}${start + rows.length - 1}`;
+    await sheetsCall(spreadsheetId, `/values/${encodeURIComponent(range)}?valueInputOption=RAW`, {
+      method: "PUT",
+      body: JSON.stringify({ values: rows }),
+    });
+  });
+  queue = job.catch(() => {});
+  return job;
 }
