@@ -74,3 +74,29 @@ export function appendRows(spreadsheetId: string, tab: string, rows: (string | n
   queue = job.catch(() => {});
   return job;
 }
+
+/** Read a range, e.g. "sellers!A2:K". Empty trailing cells are omitted by the API. */
+export async function readRows(spreadsheetId: string, range: string): Promise<string[][]> {
+  const j = (await sheetsCall(spreadsheetId, `/values/${encodeURIComponent(range)}`)) as { values?: string[][] };
+  return j.values || [];
+}
+
+const knownTabs = new Set<string>();
+
+/** Create the tab with a header row if it does not exist yet (checked once per server instance). */
+export async function ensureTab(spreadsheetId: string, tab: string, header: string[]) {
+  const key = `${spreadsheetId}/${tab}`;
+  if (knownTabs.has(key)) return;
+  const meta = (await sheetsCall(spreadsheetId, "?fields=sheets.properties.title")) as { sheets?: { properties: { title: string } }[] };
+  if (!meta.sheets?.some((s) => s.properties.title === tab)) {
+    await sheetsCall(spreadsheetId, ":batchUpdate", {
+      method: "POST",
+      body: JSON.stringify({ requests: [{ addSheet: { properties: { title: tab, gridProperties: { frozenRowCount: 1 } } } }] }),
+    });
+    await sheetsCall(spreadsheetId, `/values/${encodeURIComponent(`${tab}!A1`)}?valueInputOption=RAW`, {
+      method: "PUT",
+      body: JSON.stringify({ values: [header] }),
+    });
+  }
+  knownTabs.add(key);
+}

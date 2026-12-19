@@ -80,3 +80,11 @@ npm run build      # ตรวจว่า build ผ่านก่อน deploy
 2. หลังจากนั้นเพิ่มคน เปลี่ยนรหัสผ่าน เปลี่ยนสิทธิ์ หรือลบผู้ใช้ ได้ที่ `https://rodwai.com/care/admin` (ปุ่ม "จัดการผู้ใช้" บนหน้ากราฟ) ระบบสุ่มรหัสผ่านและสร้างข้อความพร้อมส่ง LINE ให้
 3. ลบผู้ใช้แล้ว คนนั้นยังใช้งานได้จนครบ 30 วันถ้าล็อกอินค้างไว้ ถ้าต้องการเตะออกทันที ให้เปลี่ยน `CARE_SESSION_SECRET` (ทุกคนต้องล็อกอินใหม่)
 4. ทางเลือกแบบบรรทัดคำสั่ง: `npm run care:hash -- "รหัสผ่าน"` แล้ววางผลลัพธ์ในช่อง `password_hash` เอง
+
+## แชท LINE OA → Google Sheet (`/api/line/webhook`)
+บันทึกข้อความที่ลูกค้าทักเข้า LINE OA ลงแท็บ `line_chats` ในชีตลีด (`LEADS_SHEET_ID`) อ่านอย่างเดียว ระบบ**ไม่ตอบและไม่ส่งข้อความ**หาลูกค้า
+- คอลัมน์: `received_at | line_user_id | display_name | message_type | text | ref | matched_lead | source_type | message_id | status | note` (แท็บถูกสร้างอัตโนมัติเมื่อมีข้อความแรก)
+- `ref` = รหัส `RW-xxxx` ที่เจอในข้อความ, `matched_lead` = แถวที่ตรงกันในแท็บ `sellers` / `dealers`
+- Env: `LINE_CHANNEL_SECRET` (จำเป็น ใช้ตรวจลายเซ็น), `LINE_CHANNEL_ACCESS_TOKEN` (ไม่บังคับ ใช้ดึงชื่อที่แสดงของลูกค้าเท่านั้น)
+- Webhook URL: `https://rodwai.com/api/line/webhook`
+- ใน LINE Official Account Manager → Settings → Response settings: เปิด **Webhook** และเปิด **Chat** ไว้ด้วย เพื่อให้ยังตอบลูกค้าในแอปได้
